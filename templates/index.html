@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="tr" class="scroll-smooth">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Fiyat Avcısı, ürün fiyatlarını farklı kaynaklardan toplayıp en ucuz, en pahalı ve ortalama fiyatı analiz eder.">
+  <meta name="author" content="NorthForge Systems">
+  <title>Fiyat Avcısı</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'],
+          },
+          boxShadow: {
+            glow: '0 0 0 1px rgb(99 102 241 / .18), 0 18px 50px rgb(15 23 42 / .28)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    .glass {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(18px);
+    }
+
+    .dark .glass {
+      background: rgba(24, 24, 27, 0.74);
+    }
+
+    .skeleton {
+      background: linear-gradient(90deg, rgba(148,163,184,.12), rgba(148,163,184,.28), rgba(148,163,184,.12));
+      background-size: 220% 100%;
+      animation: shimmer 1.35s infinite;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 220% 0; }
+      100% { background-position: -220% 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-zinc-50 text-zinc-950 antialiased transition-colors dark:bg-zinc-950 dark:text-zinc-50">
+  <div class="fixed inset-x-0 top-0 z-40 border-b border-zinc-200/70 bg-white/80 backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-950/72">
+    <nav class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="grid size-9 place-items-center rounded-lg bg-indigo-600 text-white shadow-glow">
+          <i data-lucide="scan-search" class="size-5"></i>
+        </div>
+        <div>
+          <p class="text-sm font-bold tracking-wide">Fiyat Avcısı</p>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">NorthForge Systems</p>
+        </div>
+      </div>
+      <button id="themeToggle" type="button" class="grid size-10 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition hover:border-indigo-300 hover:text-indigo-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-500" aria-label="Tema değiştir">
+        <i data-lucide="moon" class="size-5 dark:hidden"></i>
+        <i data-lucide="sun" class="hidden size-5 dark:block"></i>
+      </button>
+    </nav>
+  </div>
+
+  <main class="mx-auto min-h-screen max-w-6xl px-4 pb-12 pt-28 sm:px-6">
+    <section class="mx-auto flex max-w-4xl flex-col items-center text-center">
+      <div class="mb-5 inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+        <i data-lucide="activity" class="size-4"></i>
+        Fiyatlar analiz ediliyor, sıralanıyor ve özetleniyor
+      </div>
+      <h1 class="max-w-3xl text-balance text-4xl font-extrabold leading-tight sm:text-6xl">
+        Ürünün internetteki fiyat aralığını saniyeler içinde gör.
+      </h1>
+      <p class="mt-5 max-w-2xl text-pretty text-base leading-7 text-zinc-600 dark:text-zinc-400 sm:text-lg">
+        En ucuz satıcıyı, en pahalı fiyatı, piyasa ortalamasını ve tüm mağaza bağlantılarını tek ekranda karşılaştır.
+      </p>
+
+      <form id="searchForm" class="glass mt-9 flex w-full flex-col gap-3 rounded-xl border border-zinc-200 p-2 shadow-glow dark:border-zinc-800 sm:flex-row">
+        <label class="relative min-w-0 flex-1">
+          <span class="sr-only">Ürün adı</span>
+          <i data-lucide="search" class="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-zinc-400"></i>
+          <input id="queryInput" type="search" autocomplete="off" placeholder="Örn: iPhone 15 128 GB" class="h-14 w-full rounded-lg border border-transparent bg-white pl-12 pr-4 text-base font-medium outline-none transition placeholder:text-zinc-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:bg-zinc-900 dark:text-white" required>
+        </label>
+        <button id="searchButton" type="submit" class="inline-flex h-14 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-6 text-sm font-bold text-white transition hover:bg-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-60">
+          <i data-lucide="bar-chart-3" class="size-5"></i>
+          <span>Fiyatları Karşılaştır</span>
+        </button>
+      </form>
+    </section>
+
+    <section id="alert" class="mx-auto mt-8 hidden max-w-4xl rounded-lg border border-red-200 bg-red-50 p-4 text-left text-sm text-red-700 dark:border-red-900/70 dark:bg-red-950/40 dark:text-red-200"></section>
+
+    <section id="loading" class="mt-12 hidden">
+      <div class="mb-5 flex items-center justify-center gap-3 text-sm font-semibold text-zinc-500 dark:text-zinc-400">
+        <span class="grid size-8 place-items-center rounded-lg bg-indigo-600 text-white">
+          <i data-lucide="loader-circle" class="size-5 animate-spin"></i>
+        </span>
+        Fiyatlar analiz ediliyor...
+      </div>
+      <div class="grid gap-4 md:grid-cols-3">
+        <div class="skeleton h-36 rounded-lg"></div>
+        <div class="skeleton h-36 rounded-lg"></div>
+        <div class="skeleton h-36 rounded-lg"></div>
+      </div>
+      <div class="mt-5 space-y-3">
+        <div class="skeleton h-16 rounded-lg"></div>
+        <div class="skeleton h-16 rounded-lg"></div>
+        <div class="skeleton h-16 rounded-lg"></div>
+      </div>
+    </section>
+
+    <section id="resultsSection" class="mt-12 hidden">
+      <div class="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <p id="resultCount" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400"></p>
+          <h2 id="resultTitle" class="mt-1 text-2xl font-bold"></h2>
+        </div>
+        <div class="text-sm text-zinc-500 dark:text-zinc-400">
+          Fiyata göre küçükten büyüğe sıralandı.
+        </div>
+      </div>
+
+      <div id="kpiGrid" class="grid gap-4 md:grid-cols-3"></div>
+
+      <div id="sourcePanel" class="mt-6 rounded-lg border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <div class="mb-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-sm font-bold">
+            <i data-lucide="network" class="size-4 text-indigo-600 dark:text-indigo-400"></i>
+            Veri Kaynakları
+          </div>
+          <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Google + mağaza kaynakları</span>
+        </div>
+        <div id="sourceGrid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"></div>
+      </div>
+
+      <div class="mt-6 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <div class="hidden grid-cols-12 border-b border-zinc-200 bg-zinc-100 px-4 py-3 text-xs font-bold uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/90 dark:text-zinc-400 sm:grid">
+          <div class="col-span-5">Mağaza ve ürün</div>
+          <div class="col-span-2 hidden sm:block">Kaynak</div>
+          <div class="col-span-3 text-right sm:col-span-2">Fiyat</div>
+          <div class="col-span-3 text-right">Bağlantı</div>
+        </div>
+        <div id="resultsList" class="divide-y divide-zinc-200 dark:divide-zinc-800"></div>
+      </div>
+    </section>
+
+    <footer class="mt-12 border-t border-zinc-200 pt-6 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+      <span class="inline-flex items-center justify-center gap-2">
+        <i data-lucide="code-2" class="size-4"></i>
+        NorthForge Systems tarafından geliştirildi.
+      </span>
+    </footer>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    const form = document.getElementById('searchForm');
+    const queryInput = document.getElementById('queryInput');
+    const searchButton = document.getElementById('searchButton');
+    const loading = document.getElementById('loading');
+    const alertBox = document.getElementById('alert');
+    const resultsSection = document.getElementById('resultsSection');
+    const kpiGrid = document.getElementById('kpiGrid');
+    const sourceGrid = document.getElementById('sourceGrid');
+    const resultsList = document.getElementById('resultsList');
+    const resultTitle = document.getElementById('resultTitle');
+    const resultCount = document.getElementById('resultCount');
+
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      root.classList.add('dark');
+    }
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      root.classList.toggle('dark');
+      localStorage.setItem('theme', root.classList.contains('dark') ? 'dark' : 'light');
+      lucide.createIcons();
+    });
+
+    function showAlert(message, detail = '') {
+      alertBox.innerHTML = `
+        <div class="flex gap-3">
+          <i data-lucide="circle-alert" class="mt-0.5 size-5 shrink-0"></i>
+          <div>
+            <p class="font-bold">${escapeHtml(message)}</p>
+            ${detail ? `<p class="mt-1 text-red-600/80 dark:text-red-200/75">${escapeHtml(detail)}</p>` : ''}
+          </div>
+        </div>
+      `;
+      alertBox.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function hideAlert() {
+      alertBox.classList.add('hidden');
+      alertBox.innerHTML = '';
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+      }[char]));
+    }
+
+    function setLoading(isLoading) {
+      loading.classList.toggle('hidden', !isLoading);
+      searchButton.disabled = isLoading;
+      queryInput.disabled = isLoading;
+    }
+
+    function kpiCard({label, priceText, store, icon, accent}) {
+      const styles = {
+        emerald: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
+        red: 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300',
+        blue: 'border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-300'
+      };
+      return `
+        <article class="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-zinc-500 dark:text-zinc-400">${label}</p>
+              <p class="mt-3 text-3xl font-extrabold tracking-tight">${priceText}</p>
+              <p class="mt-2 truncate text-sm font-medium text-zinc-600 dark:text-zinc-300">${store}</p>
+            </div>
+            <div class="grid size-11 shrink-0 place-items-center rounded-lg border ${styles[accent]}">
+              <i data-lucide="${icon}" class="size-5"></i>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function sourceCard(source) {
+      const variants = {
+        active: {
+          label: 'Aktif',
+          icon: 'check-circle-2',
+          tone: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+        },
+        empty: {
+          label: 'Sonuç yok',
+          icon: 'minus-circle',
+          tone: 'border-zinc-300 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+        },
+        error: {
+          label: 'Hata',
+          icon: 'circle-alert',
+          tone: 'border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300'
+        },
+        setup: {
+          label: 'Ayar bekliyor',
+          icon: 'key-round',
+          tone: 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+        }
+      };
+      const variant = variants[source.status] || variants.empty;
+      return `
+        <a href="${escapeHtml(source.url || '#')}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-zinc-200 bg-zinc-50 p-3 transition hover:border-indigo-300 hover:bg-indigo-500/[.04] dark:border-zinc-800 dark:bg-zinc-950/40 dark:hover:border-indigo-500">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-bold">${escapeHtml(source.name)}</p>
+              <p class="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">${escapeHtml(source.kind)}</p>
+            </div>
+            <span class="inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-bold ${variant.tone}">
+              <i data-lucide="${variant.icon}" class="size-3.5"></i>
+              ${variant.label}
+            </span>
+          </div>
+          <div class="mt-3 flex items-center justify-between gap-2 text-xs">
+            <span class="text-zinc-500 dark:text-zinc-400">${escapeHtml(source.message || '')}</span>
+            <span class="shrink-0 font-extrabold text-zinc-900 dark:text-zinc-100">${Number(source.count || 0)}</span>
+          </div>
+        </a>
+      `;
+    }
+
+    function renderResults(data) {
+      const { summary, results, query, count, sources = [] } = data;
+      resultTitle.textContent = `"${query}" için fiyat sonuçları`;
+      resultCount.textContent = `${count} satıcı sonucu bulundu`;
+
+      kpiGrid.innerHTML = [
+        kpiCard({
+          label: 'En Ucuz Fiyat ve Mağaza',
+          priceText: summary.cheapest.priceText,
+          store: summary.cheapest.store,
+          icon: 'trending-down',
+          accent: 'emerald'
+        }),
+        kpiCard({
+          label: 'En Pahalı Fiyat ve Mağaza',
+          priceText: summary.mostExpensive.priceText,
+          store: summary.mostExpensive.store,
+          icon: 'trending-up',
+          accent: 'red'
+        }),
+        kpiCard({
+          label: 'Piyasa Ortalama Fiyatı',
+          priceText: summary.average.priceText,
+          store: 'Tüm bulunan fiyatların ortalaması',
+          icon: 'gauge',
+          accent: 'blue'
+        })
+      ].join('');
+
+      sourceGrid.innerHTML = sources.map(sourceCard).join('');
+
+      resultsList.innerHTML = results.map((item) => `
+        <article class="grid grid-cols-12 items-center gap-3 px-4 py-4 transition hover:bg-indigo-500/[.06] dark:hover:bg-indigo-400/[.08]">
+          <div class="col-span-12 min-w-0 sm:col-span-5">
+            <div class="flex min-w-0 items-start gap-3">
+              <div class="mt-0.5 grid size-10 shrink-0 place-items-center rounded-lg bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                <i data-lucide="store" class="size-5"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="truncate font-bold">${escapeHtml(item.store)}</p>
+                <p class="mt-1 line-clamp-2 text-sm text-zinc-500 dark:text-zinc-400">${escapeHtml(item.title)}</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-span-6 sm:col-span-2">
+            <span class="inline-flex max-w-full items-center gap-1 rounded-md border border-indigo-500/20 bg-indigo-500/10 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+              <i data-lucide="database" class="size-3.5"></i>
+              <span class="truncate">${escapeHtml(item.source)}</span>
+            </span>
+          </div>
+          <div class="col-span-6 text-right text-lg font-extrabold text-zinc-950 dark:text-white sm:col-span-2">
+            ${escapeHtml(item.priceText)}
+          </div>
+          <div class="col-span-12 text-left sm:col-span-3 sm:text-right">
+            <a href="${escapeHtml(item.url)}" class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-zinc-950 px-4 text-sm font-bold text-white transition hover:bg-indigo-600 dark:bg-white dark:text-zinc-950 dark:hover:bg-indigo-200">
+              <span>Mağazaya Git</span>
+              <i data-lucide="external-link" class="size-4"></i>
+            </a>
+          </div>
+        </article>
+      `).join('');
+
+      resultsSection.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const query = queryInput.value.trim();
+      if (query.length < 2) {
+        showAlert('Lütfen daha net bir ürün adı yazın.');
+        return;
+      }
+
+      hideAlert();
+      resultsSection.classList.add('hidden');
+      setLoading(true);
+
+      try {
+        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+        const data = await response.json();
+
+        if (!response.ok || !data.ok) {
+          showAlert(data.message || 'Sonuç bulunamadı.', data.detail || '');
+          return;
+        }
+
+        renderResults(data);
+      } catch (error) {
+        showAlert('Bağlantı hatası oluştu.', 'Sunucuya ulaşılamadı veya yanıt işlenemedi.');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    lucide.createIcons();
+  </script>
+</body>
+</html>
